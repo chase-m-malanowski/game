@@ -1,0 +1,32 @@
+Orbital Skirmish Local Run Instructions
+
+1. Open a terminal in:
+   /home/chase/projects/game
+
+2. Start the static server:
+   python3 -m http.server 4173
+
+3. Open your browser to:
+   http://127.0.0.1:4173/client/
+
+4. If the page does not refresh automatically after code changes:
+   - reload the browser tab manually
+   - hard refresh if needed
+
+5. If you want browser debug info:
+   - open DevTools
+   - check the Console tab for errors
+
+6. If port 4173 is already in use:
+   - stop the old server if you have one running
+   - or start a different port, for example:
+     python3 -m http.server 4174
+   - then open:
+     http://127.0.0.1:4174/client/
+
+7. To stop the server:
+   - go back to the terminal running the server
+   - press Ctrl+C
+
+Current app entry point:
+   client/index.html

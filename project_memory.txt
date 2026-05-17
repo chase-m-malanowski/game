@@ -1,0 +1,159 @@
+Orbital Skirmish Project Memory
+Updated: 2026-04-08
+
+Project Goal
+- Build a turn-based orbital tactics game called Orbital Skirmish.
+- Core concept: deterministic orbital mechanics, imperfect information, scanning/fix quality, maneuver planning, and later weapons/EW.
+- Sandbox mode is the current focus.
+- Multiplayer is intentionally deferred until sandbox gameplay is solid.
+
+Design Direction Locked In
+- The game name is Orbital Skirmish.
+- A 3D view is mandatory, not optional, because inclination and out-of-plane geometry are gameplay-critical.
+- A 2D tactical display is also kept for situational awareness.
+- Pawn scanning is based on spherical sectors in piece-local coordinates.
+- Piece-local scan azimuth/elevation should use the RIC frame, with azimuth 0 / elevation 0 pointing along -R.
+- The scan preview in 3D, the local scope, and the tactical wedge were aligned to that convention.
+- Turns currently represent planning/execution windows. Current assumed turn duration is 6 hours, but that can be revisited later.
+
+Current App Structure
+- client/index.html: main sandbox UI shell
+- client/css/terminal.css: radar/phosphor themed styling
+- client/js/main.js: UI wiring and interaction state
+- client/js/state.js: game state, turn advancement, scan resolution, maneuver resolution
+- client/js/orbit.js: orbital math, propagation, coordinate transforms, RIC burns
+- client/js/render3d.js: 3D orbital display
+- client/js/render2d.js: tactical display + local scan scope
+- client/js/ui.js: inspector/readout text
+- client/js/constants.js: gameplay/view constants
+
+Current Gameplay/UX State
+- Full fleet exists: 16 pieces per side, matching chess counts.
+- Side switching works and stores per-side UI workflow state.
+- Fog of war works.
+- 3D view and 2D tactical view both render live orbits/blips.
+- Radar workflow is command-driven:
+  - select active piece
+  - click Radar
+  - choose scan mode
+  - aim azimuth/elevation
+  - queue scan
+- Enemy contacts cannot be commanded.
+- 3D clutter has been reduced:
+  - selected orbit emphasized
+  - labels reduced
+  - enemy god-view orbits faint red dashed
+  - tracked enemies styled red
+
+Scan System Status
+- Pawn: wide and narrow scan.
+- Queen: SIGINT scan.
+- Scan resolution uses:
+  - piece-local azimuth/elevation in RIC frame
+  - range gating
+  - uncertainty values by scan type
+- Successful scans create temporary fixes.
+- Enemy blips become visible when scanned.
+- If the same side scans the same enemy successfully for 3 consecutive side-turns, the target becomes orbit-known.
+- When orbit-known:
+  - enemy blip stays visible
+  - enemy orbit becomes visible under fog as a red dashed line
+  - selected tracked enemy orbit becomes solid red
+- A banner/log message is emitted when orbit is determined:
+  - "Enemy <piece type> orbit determined!"
+- Any maneuver by that piece breaks enemy tracking and clears their fixes.
+
+Important Visualization Conventions
+- 3D view is treated as authoritative for orbital geometry.
+- Tactical 2D wedge and local scope were fixed to match the 3D scan directionality.
+- The local scope is working correctly.
+- The tactical display previously had projection/sign issues; the current reported state is that the scan wedge now aligns correctly.
+
+Maneuver System Status
+- Old canned maneuver buttons were removed.
+- Current maneuver planner is dynamic and uses local R / I / C burns.
+- Burn 1:
+  - user can set radial, in-track, cross-track delta-v
+  - each axis has both slider and typed numeric field
+  - burn 1 now also has its own ETA within the current turn window
+  - current burn 1 ETA range is 0.0 to 6.0 hours
+- Burn 2:
+  - optional
+  - has its own R / I / C vector
+  - scheduled by ETA in hours, not by integer turn count
+  - current UI range is 0.5 to 48 hours
+  - burn 2 is constrained to occur after burn 1
+- Burn 2 is stored as a scheduled future burn that can persist across multiple turns until it executes.
+- Scheduled burn 2 can be canceled before execution.
+- Queued burn 1 can also be canceled before turn advance.
+- Executed burns reduce delta-v and break enemy tracking.
+
+Current Maneuver Preview Behavior
+- While planning a maneuver in 3D:
+  - burn 1 event marker is shown at its actual planned event location
+  - burn 1 preview orbit is shown
+  - burn 2 post-burn preview orbit is shown if enabled
+  - a marker is drawn at the planned burn-2 event position
+  - the burn-2 event marker includes the true anomaly at the burn location
+  - a maneuver overlay shows orbital elements for the planned orbit(s)
+- Inspector/readout also shows:
+  - mission elapsed time
+  - pending burn 2 remaining time
+  - burn costs
+  - projected mission time for planned burn 2
+
+Current Maneuver Dashboard Behavior
+- There is now a dedicated bottom maneuver timeline dashboard.
+- It appears immediately when any maneuver with future burns is queued; it does not wait until the next turn.
+- The dashboard shows:
+  - queued burn 1 entries
+  - queued burn 2 entries
+  - scheduled burn 2 entries after burn 1 executes
+- Each timeline row has its own cancel control.
+- The old global cancel buttons were removed because they broke when multiple pieces had queued burns.
+- Row actions are scoped per piece:
+  - Cancel Burn 1 cancels that piece's queued maneuver
+  - Cancel Burn 2 removes queued burn 2 or cancels scheduled burn 2, depending on state
+- Only the active side gets cancel controls; opponent entries are informational only.
+
+Known Constraints / Verification Notes
+- The app can be served locally with:
+  - python3 -m http.server 4173
+- In previous turns there was trouble using node inside the sandbox shell, so some changes were source-checked but not runtime-validated from the assistant side.
+- Browser-side validation has depended on user testing and console feedback.
+
+What To Test Now
+- Dynamic maneuver planner with typed numeric inputs.
+- Burn 1 ETA within the current turn and burn 2 ETA beyond one turn, for example burn 1 at +2 h and burn 2 at +19 h.
+- Burn 2 persisting over multiple turn advances.
+- Per-row cancellation when multiple pieces have queued maneuvers.
+- 3D burn-1 and burn-2 event markers and orbital-element overlay updating live while planning.
+
+Likely Next Step After Current Testing
+- Likely next refinement is direct interaction on the maneuver timeline, especially dragging markers to change burn timing.
+- Another likely next step is improving the timeline into a richer scheduling surface rather than only a display/cancel surface.
+
+Recommended Near-Term Roadmap
+1. Finish and polish maneuver scheduling UX.
+2. Add a visible list/timeline of pending future burns, not just per-piece inspector text.
+3. Add EW mechanics:
+   - jamming
+   - spoofing
+4. Add weapons and hit resolution.
+5. Add maneuver/weapon interactions with track maintenance.
+6. Continue decluttering and scaling the command workflow.
+
+Behavioral Rules To Preserve
+- Do not let enemy contacts use command workflows.
+- Keep advanced telemetry visible when selecting a piece.
+- Keep 3D essential; do not demote it to optional polish.
+- Preserve project identity and naming as Orbital Skirmish.
+
+Useful Developer Notes
+- Use apply_patch for file edits.
+- Prefer command-driven workflows over always-visible global controls.
+- Keep UI scalable for future systems: radar, maneuvers, EW, weapons.
+- Avoid making the interface rigid or overexposed; hide controls until the current workflow needs them.
+- Current timeline/dashboard state is much better than before; do not reintroduce a single global cancel button for all burns.
+
+codex resume 019d6f5d-dc34-7aa0-9dff-c57446a72765
